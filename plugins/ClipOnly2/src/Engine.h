@@ -23,6 +23,7 @@ public:
     {
         rampSamples = std::max(1, static_cast<int>(std::round(sampleRate * 0.010)));
         input.reset(settings.inputDb);
+        updateGain();
         wet.reset(settings.wetPercent * 0.01);
         automatic.reset(settings.autoGain ? 1.0 : 0.0);
         bypass.reset(settings.bypass ? 1.0 : 0.0);
@@ -38,12 +39,15 @@ public:
         automatic.target(settings.autoGain ? 1.0 : 0.0, rampSamples);
         bypass.target(settings.bypass ? 1.0 : 0.0, rampSamples);
         delta.target(settings.delta ? 1.0 : 0.0, rampSamples);
+        const bool meterEnabled = !settings.bypass && settings.wetPercent > 0.0f;
 
         for (int frame = 0; frame < frames; ++frame)
         {
-            const double gain = std::pow(10.0, input.next() / 20.0);
+            // Auto Gain compensates the previous frame leaving the clipper.
+            const double compensation = 1.0 + automatic.next() * (inverseGain - 1.0);
+            if (input.remaining > 0)
+                updateGain();
             const double wetAmount = wet.next();
-            const double autoAmount = automatic.next();
             const double bypassAmount = bypass.next();
             const double deltaAmount = delta.next();
 
@@ -54,11 +58,10 @@ public:
                 const Sample clipInput = static_cast<Sample>(dryInput * gain);
                 const Sample clipped = state.clip(clipInput);
 
-                if (!settings.bypass && settings.wetPercent > 0.0f && state.valid)
+                if (meterEnabled && state.valid)
                     measure(state.previousInput, static_cast<double>(clipped));
 
                 const double dry = state.previousDry;
-                const double compensation = 1.0 + autoAmount * (1.0 / state.previousGain - 1.0);
                 const double mixed = dry * (1.0 - wetAmount)
                                    + static_cast<double>(clipped) * compensation * wetAmount;
                 // The clipper outputs the previous frame, including at block boundaries.
@@ -68,14 +71,17 @@ public:
                                                               + dry * bypassAmount);
                 state.previousDry = dryInput;
                 state.previousInput = clipInput;
-                state.previousGain = gain;
                 state.valid = true;
             }
         }
     }
 
-    float reductionDb() const noexcept { return heldReduction.load(std::memory_order_relaxed); }
-    void resetMeter() noexcept { heldReduction.store(0.0f, std::memory_order_relaxed); }
+    float reductionDb() const noexcept
+    {
+        return static_cast<float>(20.0 * std::log10(minimumRatio.load(std::memory_order_relaxed)));
+    }
+
+    void resetMeter() noexcept { minimumRatio.store(1.0, std::memory_order_relaxed); }
 
 private:
     struct Ramp
@@ -118,7 +124,6 @@ private:
         double lastSample = 0.0;
         double previousDry = 0.0;
         double previousInput = 0.0;
-        double previousGain = 1.0;
         bool positiveClip = false;
         bool negativeClip = false;
         bool valid = false;
@@ -159,22 +164,31 @@ private:
         }
     };
 
+    void updateGain()
+    {
+        gain = std::pow(10.0, input.next() / 20.0);
+        inverseGain = 1.0 / gain;
+    }
+
     void measure(double before, double after)
     {
         const double inputMagnitude = std::abs(before);
         const double outputMagnitude = std::abs(after);
         if (inputMagnitude == 0.0 || outputMagnitude >= inputMagnitude)
             return;
-        const float reduction = static_cast<float>(20.0 * std::log10(outputMagnitude / inputMagnitude));
-        float previous = heldReduction.load(std::memory_order_relaxed);
-        while (reduction < previous
-               && !heldReduction.compare_exchange_weak(previous, reduction, std::memory_order_relaxed))
+        const double ratio = outputMagnitude / inputMagnitude;
+        double previous = minimumRatio.load(std::memory_order_relaxed);
+        while (ratio < previous
+               && !minimumRatio.compare_exchange_weak(previous, ratio, std::memory_order_relaxed))
         {
         }
     }
 
     std::array<Channel, 2> states {};
     Ramp input, wet, automatic, bypass, delta;
+    double gain = 1.0;
+    double inverseGain = 1.0;
     int rampSamples = 441;
-    std::atomic<float> heldReduction { 0.0f };
+    static_assert(std::atomic<double>::is_always_lock_free);
+    std::atomic<double> minimumRatio { 1.0 };
 };
