@@ -1,27 +1,57 @@
-# vst-Airwindows
+# Airwindows Plus
 
-Airwindows のエフェクトを拡張し、DAW で個別に使える CLAP・VST3 プラグインとしてビルドするためのプロジェクト。
+[Airwindows](https://github.com/airwindows/airwindows) のエフェクトを、自分の音楽制作環境に合わせてカスタマイズする非公式プロジェクト。
 
-[ClipOnly2+](plugins/ClipOnly2/README.md) は入力ゲイン、オートゲイン、Dry/Wet、最大ゲインリダクション表示を備えたクリッパー。
+オリジナルの DSP を維持しながら、操作性やモニタリング機能を拡張する。Apple Silicon 搭載の Mac に対応し、各エフェクトを独立した CLAP・VST3 プラグインとして使用できる。
 
-開発方針は [AGENTS.md](AGENTS.md)、参照ソースのライセンスは [Airwindows の MIT ライセンス](Airwindows-LICENSE.txt) を参照。
+## プラグイン
+
+### [ClipOnly2+](plugins/ClipOnly2/README.md)
+
+元の Clip Only 2 のクリッピング処理を維持しながら、入力ゲインでクリップの深さを調整できる。
+
+- 入力ゲイン（±24 dB）
+- オートゲイン（入力ゲインの増減を出力側で相殺）
+- 遅延補正付きの Dry/Wet とバイパス
+- クリッピングによる差分の試聴（Delta）
+- 最大ゲインリダクションの数値表示（クリックでリセット）
 
 ## ビルド
 
-Apple Silicon 搭載の Mac で、Xcode Command Line Tools、Git、CMake 3.25 以上、Ninja を使用する。初回構成時に JUCE と CLAP 関連の依存ライブラリを取得する。
+macOS（arm64）で Xcode Command Line Tools、Git、CMake 3.25 以上、Ninja を用意し、リポジトリ直下で実行する。初回は JUCE と CLAP 関連の依存ライブラリを自動で取得する。
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-生成先は `build/ClipOnly2/ClipOnly2+.clap` と `build/ClipOnly2/ClipOnly2+.vst3`。個別にビルドする場合は `cmake --build build --target ClipOnly2_CLAP` または `cmake --build build --target ClipOnly2_VST3` を実行する。
+| 形式 | 生成先 | 個別ビルド |
+|---|---|---|
+| CLAP | `build/ClipOnly2/ClipOnly2+.clap` | `cmake --build build --target ClipOnly2_CLAP` |
+| VST3 | `build/ClipOnly2/ClipOnly2+.vst3` | `cmake --build build --target ClipOnly2_VST3` |
 
-## 参照ソースの追加
+## インストール
 
-`references/airwindows` では Git の sparse-checkout で参照するプラグインを選べる。たとえば、現在の Clip Only 2 に Clip Only を追加するには、リポジトリ直下から次を実行する。
+ビルドしたプラグインを、形式に応じて以下のディレクトリに配置する。ディレクトリが存在しない場合は作成する。
+
+- CLAP: `~/Library/Audio/Plug-Ins/CLAP/`
+- VST3: `~/Library/Audio/Plug-Ins/VST3/`
+
+## 開発用の参照ソース
+
+元の DSP と比較したい場合は、リポジトリ直下から Git の sparse-checkout で参照ソースを取得する。通常のビルドではこの手順を省略できる。
 
 ```bash
-cd references/airwindows
-git sparse-checkout add plugins/WinVST/ClipOnly
+git clone --filter=blob:none --sparse https://github.com/airwindows/airwindows.git references/airwindows
+git -C references/airwindows sparse-checkout add plugins/WinVST/ClipOnly2
 ```
+
+さらに Clip Only を追加する例。
+
+```bash
+git -C references/airwindows sparse-checkout add plugins/WinVST/ClipOnly
+```
+
+## クレジット
+
+元の DSP は Chris Johnson による Airwindows の実装を使用している。[Airwindows の MIT ライセンス](Airwindows-LICENSE.txt)
