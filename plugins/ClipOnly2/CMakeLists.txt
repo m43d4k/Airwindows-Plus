@@ -1,4 +1,4 @@
-warf_plugin(ClipOnly2 Wco2 0.1.0 distortion mono stereo)
+warf_plugin(ClipOnly2 Wco2 1.0.0 distortion mono stereo)
 target_sources(ClipOnly2 PRIVATE src/Processor.cpp src/Editor.cpp)
 
 if(BUILD_TESTING)
