@@ -12,7 +12,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout parameterLayout()
     layout.add(std::make_unique<AudioParameterFloat>(
         ParameterID{"mix", 1}, "Dry/Wet", NormalisableRange<float>{0, 100, 0.1f},
         100.0f, AudioParameterFloatAttributes().withLabel("%")));
-    layout.add(std::make_unique<AudioParameterBool>(ParameterID{"autoGain", 1}, "Auto Gain", false));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID{"autoGain", 1}, "Auto Gain", true));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{"bypass", 1}, "Bypass", false));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{"delta", 1}, "Delta", false));
     return layout;

@@ -7,7 +7,7 @@ Airwindows の Clip Only 2 でクリッピングのかかり具合を調整し�
 | パラメータ | 範囲 | 初期値 |
 |---|---|---|
 | Input Gain | −24 ～ +24 dB | 0 dB |
-| Auto Gain | ON / OFF | OFF |
+| Auto Gain | ON / OFF | ON |
 | Dry/Wet | 0%（Dry）～ 100%（Wet） | 100% |
 | Bypass | ON / OFF | OFF |
 | Delta | ON / OFF | OFF |
