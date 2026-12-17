@@ -11,10 +11,11 @@ execute_process(COMMAND /usr/bin/patch -s -f -o - "${wrapper_dir}/clap-juce-wrap
     COMMAND_ERROR_IS_FATAL ANY)
 set_property(TARGET clap_juce_sources PROPERTY INTERFACE_SOURCES "${wrapper_copy}/clap-juce-mac.mm")
 
-function(warf_plugin name code)
+function(warf_plugin name code version)
     string(TOLOWER "${name}" device_id)
     set(identifier "com.warfarcana.${device_id}plus")
     juce_add_plugin(${name}
+        VERSION "${version}"
         COMPANY_NAME Warf
         PRODUCT_NAME "${name}+"
         BUNDLE_ID "${identifier}.Vst3"

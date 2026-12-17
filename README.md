@@ -32,6 +32,17 @@ cmake --build build
 | CLAP | `build/ClipOnly2/ClipOnly2+.clap` | `cmake --build build --target ClipOnly2_CLAP` |
 | VST3 | `build/ClipOnly2/ClipOnly2+.vst3` | `cmake --build build --target ClipOnly2_VST3` |
 
+mise と uv があれば `mise run build` でも全デバイスをビルドできる。初回はリポジトリ直下に `.venv` を作成する。テストは `ctest --test-dir build --output-on-failure` で実行する。
+
+## リリース
+
+デバイス単位で公開する。mise、uv、認証済みの GitHub CLI（`gh`）を使う。以下は ClipOnly2+ の例で、デバイス名には `+` を付けない。
+
+1. `mise run prepare-release ClipOnly2 X.Y.Z` を実行する。版番号は `v` を付けずに指定する。対象の `warf_plugin` の版番号を更新し、前回の公開タグ以降（初回は全履歴）のコミットから `release-notes/cliponly2-vX.Y.Z.md` を作成する。再実行時は既存のノートを保持する。
+2. 音声処理テスト、署名、arm64、版番号、ライセンスの検証結果を確認する。`build/release/ClipOnly2Plus-vX.Y.Z-macOS-arm64.zip` の直下に `ClipOnly2+.clap` と `ClipOnly2+.vst3` が入る。
+3. ノートの先頭行を `# リリースタイトル`、以降を利用者向けの日本語の説明に仕上げる。`<!-- DRAFT -->` と作業用のコミット一覧は削除する。
+4. 公開の承認後、版番号とノートを含む変更をコミットする。作業ツリーがクリーンな状態で `mise run release ClipOnly2` を実行すると、再ビルドと検証の後、HEAD に付けたタグ `cliponly2-vX.Y.Z` を origin に push し、ZIP を添付して GitHub Release を公開する。
+
 ## インストール
 
 ビルドしたプラグインを、形式に応じて以下のディレクトリに配置する。ディレクトリが存在しない場合は作成する。
