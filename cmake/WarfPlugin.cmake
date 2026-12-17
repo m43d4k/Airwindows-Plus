@@ -11,11 +11,13 @@ execute_process(COMMAND /usr/bin/patch -s -f -o - "${wrapper_dir}/clap-juce-wrap
     COMMAND_ERROR_IS_FATAL ANY)
 set_property(TARGET clap_juce_sources PROPERTY INTERFACE_SOURCES "${wrapper_copy}/clap-juce-mac.mm")
 
-function(warf_plugin name code identifier)
+function(warf_plugin name code)
+    string(TOLOWER "${name}" device_id)
+    set(identifier "com.warfarcana.${device_id}plus")
     juce_add_plugin(${name}
         COMPANY_NAME Warf
         PRODUCT_NAME "${name}+"
-        BUNDLE_ID "${identifier}"
+        BUNDLE_ID "${identifier}.Vst3"
         PLUGIN_MANUFACTURER_CODE Warf
         PLUGIN_CODE "${code}"
         FORMATS VST3
@@ -28,6 +30,7 @@ function(warf_plugin name code identifier)
         PUBLIC juce::juce_recommended_config_flags)
     clap_juce_extensions_plugin(TARGET ${name} CLAP_ID "${identifier}"
         CLAP_FEATURES audio-effect ${ARGN})
+    set_property(TARGET ${name}_CLAP PROPERTY MACOSX_BUNDLE_GUI_IDENTIFIER "${identifier}.Clap")
     foreach(format IN ITEMS CLAP VST3)
         set(target ${name}_${format})
         set_target_properties(${target} PROPERTIES

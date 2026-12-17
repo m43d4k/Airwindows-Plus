@@ -9,7 +9,9 @@
 | 表示名 / Vendor | `ClipOnly2+` / `Warf` |
 | 対応環境 | macOS（Apple Silicon、arm64） |
 | 生成物 | `ClipOnly2+.clap`、`ClipOnly2+.vst3` |
-| CLAP ID / Bundle ID | `audio.warf.cliponly2plus` |
+| CLAP ID | `com.warfarcana.cliponly2plus` |
+| CLAP バンドル ID | `com.warfarcana.cliponly2plus.Clap` |
+| VST3 バンドル ID | `com.warfarcana.cliponly2plus.Vst3` |
 | JUCE メーカーコード / プラグインコード | `Warf` / `Wco2` |
 | VST3 オーディオモジュール CID | `ABCDEF019182FAEB5761726657636F32` |
 | VST3 コントローラー CID | `ABCDEF011234ABCD5761726657636F32` |
