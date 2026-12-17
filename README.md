@@ -16,6 +16,8 @@
 - クリッピングによる差分の試聴（Delta）
 - 最大ゲインリダクションの数値表示（クリックでリセット）
 
+[使い方](plugins/ClipOnly2/README.md) · [仕様・設計判断](plugins/ClipOnly2/spec.md)
+
 ## ビルド
 
 macOS（arm64）で Xcode Command Line Tools、Git、CMake 3.25 以上、Ninja を用意し、リポジトリ直下で実行する。初回は JUCE と CLAP 関連の依存ライブラリを自動で取得する。
