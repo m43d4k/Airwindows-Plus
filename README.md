@@ -41,7 +41,8 @@ mise と uv があれば `mise run build` でも全デバイスをビルドで�
 1. `mise run prepare-release ClipOnly2 X.Y.Z` を実行する。版番号は `v` を付けずに指定する。対象の `warf_plugin` の版番号を更新し、前回の公開タグ以降（初回は全履歴）のコミットから `release-notes/cliponly2-vX.Y.Z.md` を作成する。再実行時は既存のノートを保持する。
 2. 音声処理テスト、署名、arm64、版番号、ライセンスの検証結果を確認する。`build/release/ClipOnly2Plus-vX.Y.Z-macOS-arm64.zip` の直下に `ClipOnly2+.clap` と `ClipOnly2+.vst3` が入る。
 3. ノートの先頭行を `# リリースタイトル`、以降を利用者向けの日本語の説明に仕上げる。`<!-- DRAFT -->` と作業用のコミット一覧は削除する。
-4. 公開の承認後、版番号とノートを含む変更をコミットする。作業ツリーがクリーンな状態で `mise run release ClipOnly2` を実行すると、再ビルドと検証の後、HEAD に付けたタグ `cliponly2-vX.Y.Z` を origin に push し、ZIP を添付して GitHub Release を公開する。
+4. 公開の承認後、版番号とノートを含む変更をコミットし、そのコミットを GitHub に反映しておく。リリースタスクはコミットを送信しない。
+5. 作業ツリーがクリーンな状態で `mise run release ClipOnly2` を実行する。GitHub に HEAD のコミットがあることを確認し、再ビルドと検証を行う。`gh api` でそのコミットにタグ `cliponly2-vX.Y.Z` を作成し、`gh release create` で ZIP を添付して公開する。GitHub に同名タグがある場合は、HEAD を直接指す場合に限り再利用する。
 
 ## インストール
 
