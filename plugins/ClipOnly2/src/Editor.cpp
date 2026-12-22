@@ -111,7 +111,7 @@ public:
         g.setColour (muted);
         g.setFont (juce::FontOptions (12.0f));
         g.drawText ("IN", 28, 0, 30, 18, juce::Justification::centred);
-        g.drawText ("GR", 70, 0, 24, 18, juce::Justification::centred);
+        g.drawText ("GR", 76, 0, 24, 18, juce::Justification::centred);
         g.setFont (juce::FontOptions (11.0f));
         for (int db : { 6, 3, 0, -3, -6, -12, -18, -24 })
         {
@@ -121,7 +121,7 @@ public:
         }
         g.setColour (muted);
         for (int db : { 0, -1, -3, -6, -9, -12 })
-            g.drawText (juce::String (db), 95, grY (db) - 7, 24, 14, juce::Justification::centredLeft);
+            g.drawText (juce::String (db), 101, grY (db) - 7, 24, 14, juce::Justification::centredLeft);
 
         const int zero = inputY (0);
         for (std::size_t i = 0; i < (mono ? 1u : 2u); ++i)
@@ -149,9 +149,9 @@ public:
         g.setColour (text);
         g.fillRect (26, zero, 34, 1);
         g.setColour (panel);
-        g.fillRect (75, top, 14, bottom - top);
+        g.fillRect (81, top, 14, bottom - top);
         g.setColour (orange);
-        g.fillRect (75, top, 14, grY (gr) - top);
+        g.fillRect (81, top, 14, grY (gr) - top);
     }
 
 private:
@@ -224,7 +224,7 @@ public:
         reduction.onClick = [this] { processor.resetMeter(); updateMeter(); };
         updateValues();
         updateMeter();
-        setSize (600, 290);
+        setSize (576, 230);
         startTimerHz (20);
     }
 
@@ -238,31 +238,25 @@ public:
     {
         g.fillAll (background);
         g.setColour (text);
-        g.setFont (juce::FontOptions (25.0f, juce::Font::bold));
-        g.drawText ("ClipOnly2+", 24, 17, 290, 35, juce::Justification::centredLeft);
-        g.setColour (muted);
-        g.setFont (juce::FontOptions (13.0f));
-        g.drawText ("Warf", 495, 24, 80, 20, juce::Justification::centredRight);
-        g.setColour (panel);
-        g.drawHorizontalLine (66, 24, 576);
+        g.setFont (juce::FontOptions (16.0f, juce::Font::bold));
+        g.drawText ("ClipOnly2+", 420, 188, 132, 24, juce::Justification::centredRight);
         g.setColour (muted);
         g.setFont (juce::FontOptions (12.0f));
-        g.drawText ("INPUT GAIN", 144, 83, 130, 18, juce::Justification::centred);
-        g.drawText ("DRY / WET", 294, 83, 130, 18, juce::Justification::centred);
-        g.drawText ("MAX REDUCTION", 444, 90, 132, 18, juce::Justification::centred);
+        g.drawText ("INPUT GAIN", 152, 37, 130, 18, juce::Justification::centred);
+        g.drawText ("DRY / WET", 272, 37, 130, 18, juce::Justification::centred);
     }
 
     void resized() override
     {
-        meters.setBounds (18, 77, 120, 192);
-        input.setBounds (154, 106, 110, 110);
-        mix.setBounds (304, 106, 110, 110);
-        inputValue.setBounds (149, 220, 120, 32);
-        mixValue.setBounds (299, 220, 120, 32);
-        reduction.setBounds (444, 112, 132, 38);
-        autoGain.setBounds (444, 161, 132, 29);
-        delta.setBounds (444, 197, 132, 29);
-        bypass.setBounds (444, 233, 132, 29);
+        meters.setBounds (18, 17, 126, 192);
+        input.setBounds (162, 60, 110, 110);
+        mix.setBounds (282, 60, 110, 110);
+        inputValue.setBounds (157, 174, 120, 32);
+        mixValue.setBounds (277, 174, 120, 32);
+        reduction.setBounds (119, 16, 60, 20);
+        autoGain.setBounds (420, 64, 132, 29);
+        delta.setBounds (420, 100, 132, 29);
+        bypass.setBounds (420, 136, 132, 29);
     }
 
 private:
