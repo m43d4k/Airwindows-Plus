@@ -31,6 +31,7 @@ public:
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
 
+    Engine::MeterReadings takeReadings() { return engine.takeReadings(); }
     float reductionDb() const { return engine.reductionDb(); }
     void resetMeter() { engine.resetMeter(); }
     juce::AudioProcessorValueTreeState parameters;

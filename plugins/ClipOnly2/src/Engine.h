@@ -6,10 +6,19 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <functional>
 
 class Engine
 {
 public:
+    static constexpr double threshold = 0.9549925859;
+
+    struct MeterReadings
+    {
+        std::array<double, 2> peaks {};
+        double ratio = 1.0;
+    };
+
     struct Settings
     {
         float inputDb = 0.0f;
@@ -29,6 +38,7 @@ public:
         bypass.reset(settings.bypass ? 1.0 : 0.0);
         delta.reset(settings.delta ? 1.0 : 0.0);
         states = {};
+        takeReadings();
     }
 
     template <typename Sample>
@@ -41,6 +51,7 @@ public:
         delta.target(settings.delta ? 1.0 : 0.0, rampSamples);
         const bool meterEnabled = !settings.bypass && settings.wetPercent > 0.0f;
 
+        MeterReadings block;
         for (int frame = 0; frame < frames; ++frame)
         {
             // Auto Gain compensates the previous frame leaving the clipper.
@@ -58,8 +69,13 @@ public:
                 const Sample clipInput = static_cast<Sample>(dryInput * gain);
                 const Sample clipped = state.clip(clipInput);
 
-                if (meterEnabled && state.valid)
-                    measure(state.previousInput, static_cast<double>(clipped));
+                if (meterEnabled)
+                {
+                    auto& peak = block.peaks[static_cast<std::size_t>(channel)];
+                    peak = std::max(peak, std::abs(static_cast<double>(clipInput)));
+                    if (state.valid)
+                        block.ratio = std::min(block.ratio, reductionRatio(state.previousInput, clipped));
+                }
 
                 const double dry = state.previousDry;
                 const double mixed = dry * (1.0 - wetAmount)
@@ -74,6 +90,19 @@ public:
                 state.valid = true;
             }
         }
+        for (std::size_t i = 0; i < peaks.size(); ++i)
+            accumulate(peaks[i], block.peaks[i], std::greater<double>{});
+        accumulate(intervalRatio, block.ratio, std::less<double>{});
+        accumulate(minimumRatio, block.ratio, std::less<double>{});
+    }
+
+    MeterReadings takeReadings() noexcept
+    {
+        MeterReadings readings;
+        for (std::size_t i = 0; i < peaks.size(); ++i)
+            readings.peaks[i] = peaks[i].exchange(0.0, std::memory_order_relaxed);
+        readings.ratio = intervalRatio.exchange(1.0, std::memory_order_relaxed);
+        return readings;
     }
 
     float reductionDb() const noexcept
@@ -142,7 +171,7 @@ private:
                 else lastSample = 0.2491717 + lastSample * 0.7390851;
             }
             positiveClip = false;
-            if (sample > 0.9549925859)
+            if (sample > threshold)
             {
                 positiveClip = true;
                 sample = static_cast<Sample>(0.7058208 + lastSample * 0.2609148);
@@ -153,7 +182,7 @@ private:
                 else lastSample = -0.2491717 + lastSample * 0.7390851;
             }
             negativeClip = false;
-            if (sample < -0.9549925859)
+            if (sample < -threshold)
             {
                 negativeClip = true;
                 sample = static_cast<Sample>(-0.7058208 + lastSample * 0.2609148);
@@ -170,16 +199,21 @@ private:
         inverseGain = 1.0 / gain;
     }
 
-    void measure(double before, double after)
+    static double reductionRatio(double before, double after)
     {
         const double inputMagnitude = std::abs(before);
         const double outputMagnitude = std::abs(after);
         if (inputMagnitude == 0.0 || outputMagnitude >= inputMagnitude)
-            return;
-        const double ratio = outputMagnitude / inputMagnitude;
-        double previous = minimumRatio.load(std::memory_order_relaxed);
-        while (ratio < previous
-               && !minimumRatio.compare_exchange_weak(previous, ratio, std::memory_order_relaxed))
+            return 1.0;
+        return outputMagnitude / inputMagnitude;
+    }
+
+    template <typename Compare>
+    static void accumulate(std::atomic<double>& target, double value, Compare better) noexcept
+    {
+        double previous = target.load(std::memory_order_relaxed);
+        while (better(value, previous)
+               && !target.compare_exchange_weak(previous, value, std::memory_order_relaxed))
         {
         }
     }
@@ -190,5 +224,7 @@ private:
     double inverseGain = 1.0;
     int rampSamples = 441;
     static_assert(std::atomic<double>::is_always_lock_free);
+    std::array<std::atomic<double>, 2> peaks {{ 0.0, 0.0 }};
+    std::atomic<double> intervalRatio { 1.0 };
     std::atomic<double> minimumRatio { 1.0 };
 };

@@ -95,12 +95,112 @@ private:
     double proportion = 0;
 };
 
+class Meters final : public juce::Component, private juce::Timer
+{
+public:
+    explicit Meters (Processor& owner) : processor (owner)
+    {
+        processor.takeReadings(); // Discard peaks accumulated while the editor was closed.
+        startTimerHz (60);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const juce::Colour orange { 0xffff9957 };
+        const bool mono = processor.getTotalNumInputChannels() == 1;
+        g.setColour (muted);
+        g.setFont (juce::FontOptions (12.0f));
+        g.drawText ("IN", 28, 0, 30, 18, juce::Justification::centred);
+        g.drawText ("GR", 70, 0, 24, 18, juce::Justification::centred);
+        g.setFont (juce::FontOptions (11.0f));
+        for (int db : { 6, 3, 0, -3, -6, -12, -18, -24 })
+        {
+            g.setColour (db == 0 ? text : muted);
+            g.drawText ((db > 0 ? "+" : "") + juce::String (db), 0, inputY (db) - 7,
+                        23, 14, juce::Justification::centredRight);
+        }
+        g.setColour (muted);
+        for (int db : { 0, -1, -3, -6, -9, -12 })
+            g.drawText (juce::String (db), 95, grY (db) - 7, 24, 14, juce::Justification::centredLeft);
+
+        const int zero = inputY (0);
+        for (std::size_t i = 0; i < (mono ? 1u : 2u); ++i)
+        {
+            const int x = mono ? 36 : (i == 0 ? 28 : 44);
+            const int y = inputY (levels[i]);
+            g.setColour (panel);
+            g.fillRect (x, top, 14, bottom - top);
+            g.setColour (accent);
+            g.fillRect (x, std::max (zero, y), 14, bottom - std::max (zero, y));
+            if (y < zero)
+            {
+                g.setColour (orange);
+                g.fillRect (x, y, 14, zero - y);
+            }
+            if (held[i] > -24)
+            {
+                g.setColour (held[i] > 0 ? orange.brighter() : text);
+                g.fillRect (x, inputY (held[i]), 14, 2);
+            }
+            g.setColour (muted);
+            g.drawText (mono ? "M" : (i == 0 ? "L" : "R"), x, bottom + 3, 14, 14,
+                        juce::Justification::centred);
+        }
+        g.setColour (text);
+        g.fillRect (26, zero, 34, 1);
+        g.setColour (panel);
+        g.fillRect (75, top, 14, bottom - top);
+        g.setColour (orange);
+        g.fillRect (75, top, 14, grY (gr) - top);
+    }
+
+private:
+    static constexpr int top = 28, bottom = 172;
+    static int inputY (double db)
+    {
+        return juce::roundToInt (juce::jmap (db, -24.0, 6.0, double (bottom), double (top)));
+    }
+    static int grY (double db) { return top + juce::roundToInt (-db * 12); }
+
+    void timerCallback() override
+    {
+        const auto now = juce::Time::getMillisecondCounterHiRes();
+        const auto elapsed = (now - lastUpdate) * 0.001;
+        lastUpdate = now;
+        const auto readings = processor.takeReadings();
+        const auto previousLevels = levels;
+        const auto previousHeld = held;
+        const auto previousGr = gr;
+        for (std::size_t i = 0; i < levels.size(); ++i)
+        {
+            const auto peak = juce::Decibels::gainToDecibels (readings.peaks[i] / Engine::threshold, -24.0);
+            levels[i] = std::min (6.0, std::max (peak, levels[i] - elapsed * 24));
+            if (peak >= held[i])
+            {
+                held[i] = levels[i];
+                holdUntil[i] = now + 1000;
+            }
+            else if (now >= holdUntil[i])
+                held[i] = std::max (levels[i], held[i] - elapsed * 24);
+        }
+        gr = std::min (juce::Decibels::gainToDecibels (readings.ratio, -12.0), gr + elapsed * 12);
+        if (levels != previousLevels || held != previousHeld || gr != previousGr)
+            repaint();
+    }
+
+    Processor& processor;
+    double lastUpdate = juce::Time::getMillisecondCounterHiRes();
+    std::array<double, 2> levels { -24, -24 }, held { -24, -24 }, holdUntil {};
+    double gr = 0;
+};
+
 class Editor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
     explicit Editor (Processor& owner)
-        : AudioProcessorEditor (owner), processor (owner)
+        : AudioProcessorEditor (owner), processor (owner), meters (owner)
     {
+        addAndMakeVisible (meters);
         setLookAndFeel (&appearance);
         configureKnob (input, inputValue, "inputGain", " dB", 0.0);
         configureKnob (mix, mixValue, "mix", " %", 100.0);
@@ -124,7 +224,7 @@ public:
         reduction.onClick = [this] { processor.resetMeter(); updateMeter(); };
         updateValues();
         updateMeter();
-        setSize (480, 290);
+        setSize (600, 290);
         startTimerHz (20);
     }
 
@@ -142,26 +242,27 @@ public:
         g.drawText ("ClipOnly2+", 24, 17, 290, 35, juce::Justification::centredLeft);
         g.setColour (muted);
         g.setFont (juce::FontOptions (13.0f));
-        g.drawText ("Warf", 375, 24, 80, 20, juce::Justification::centredRight);
+        g.drawText ("Warf", 495, 24, 80, 20, juce::Justification::centredRight);
         g.setColour (panel);
-        g.drawHorizontalLine (66, 24, 456);
+        g.drawHorizontalLine (66, 24, 576);
         g.setColour (muted);
         g.setFont (juce::FontOptions (12.0f));
-        g.drawText ("INPUT GAIN", 24, 83, 130, 18, juce::Justification::centred);
-        g.drawText ("DRY / WET", 174, 83, 130, 18, juce::Justification::centred);
-        g.drawText ("MAX REDUCTION", 324, 90, 132, 18, juce::Justification::centred);
+        g.drawText ("INPUT GAIN", 144, 83, 130, 18, juce::Justification::centred);
+        g.drawText ("DRY / WET", 294, 83, 130, 18, juce::Justification::centred);
+        g.drawText ("MAX REDUCTION", 444, 90, 132, 18, juce::Justification::centred);
     }
 
     void resized() override
     {
-        input.setBounds (34, 106, 110, 110);
-        mix.setBounds (184, 106, 110, 110);
-        inputValue.setBounds (29, 220, 120, 32);
-        mixValue.setBounds (179, 220, 120, 32);
-        reduction.setBounds (324, 112, 132, 38);
-        autoGain.setBounds (324, 161, 132, 29);
-        delta.setBounds (324, 197, 132, 29);
-        bypass.setBounds (324, 233, 132, 29);
+        meters.setBounds (18, 77, 120, 192);
+        input.setBounds (154, 106, 110, 110);
+        mix.setBounds (304, 106, 110, 110);
+        inputValue.setBounds (149, 220, 120, 32);
+        mixValue.setBounds (299, 220, 120, 32);
+        reduction.setBounds (444, 112, 132, 38);
+        autoGain.setBounds (444, 161, 132, 29);
+        delta.setBounds (444, 197, 132, 29);
+        bypass.setBounds (444, 233, 132, 29);
     }
 
 private:
@@ -215,6 +316,7 @@ private:
 
     Processor& processor;
     Appearance appearance;
+    Meters meters;
     Knob input, mix;
     juce::Label inputValue, mixValue;
     juce::TextButton autoGain { "Auto Gain" }, bypass { "Bypass" }, delta { "Delta" }, reduction;

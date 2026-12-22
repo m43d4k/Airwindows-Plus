@@ -227,11 +227,49 @@ void checkState()
 }
 
 template <typename Sample>
+void checkLiveMeters(double rate)
+{
+    Engine engine;
+    Engine::Settings settings {6, 100, true, false, true};
+    engine.prepare(rate, settings);
+    Sample left[] {0.25, 0}, right[] {-1, 0};
+    Sample* first[] {left, right};
+    Sample* rest[] {left + 1, right + 1};
+    engine.process(first, 2, 1, settings);
+    engine.process(rest, 2, 1, settings);
+    const auto readings = engine.takeReadings();
+    const double gain = std::pow(10.0, 6.0 / 20);
+    require(std::abs(readings.peaks[0] - gain * 0.25) < 1e-6
+            && std::abs(readings.peaks[1] - gain) < 1e-6, "Independent post-gain peaks");
+    require(std::abs(readings.ratio - 0.7058208 / gain) < 1e-6, "Stereo GR across blocks");
+    auto expectEmpty = [&] {
+        const auto empty = engine.takeReadings();
+        require(empty.peaks[0] == 0 && empty.peaks[1] == 0 && empty.ratio == 1, "Inactive meters");
+    };
+    expectEmpty();
+    require(engine.reductionDb() < 0, "Reading live GR cleared maximum");
+    for (bool bypass : {true, false})
+    {
+        settings.bypass = bypass;
+        settings.wetPercent = bypass ? 100 : 0;
+        left[0] = 2;
+        engine.process(first, 1, 2, settings);
+        expectEmpty();
+    }
+    settings.wetPercent = 100;
+    left[0] = -1;
+    engine.process(first, 1, 2, settings);
+    const auto mono = engine.takeReadings();
+    require(mono.peaks[0] > 1 && mono.peaks[1] == 0 && mono.ratio < 1, "Mono meter resume");
+}
+
+template <typename Sample>
 void checkAudio(double rate)
 {
     try
     {
         checkReference<Sample>(rate);
+        checkLiveMeters<Sample>(rate);
         checkLatencyAndMeter<Sample>(rate);
         checkRouting<Sample>(rate);
         checkGainRamp<Sample>(rate);
